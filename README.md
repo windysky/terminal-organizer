@@ -173,6 +173,8 @@ Under **Event policy**, signals come in two kinds: *notification* events (a sess
 
 Besides the event axis, a signal may carry a `kind`: *ask* blinks until the window is focused (the usual behavior), *info* blinks for `attentionInfoVisibleSeconds` seconds — counted only while the window's virtual desktop is the current one, so switching away pauses the countdown — and then settles into the same steady, dimmer ring, and *stop* keeps its fixed blink count. The steady ring (and its message card) clears the same way the blinking does: focusing, minimizing, moving or closing the window. A signal without `kind`, or with a value the app does not recognize, keeps today's behavior exactly. The producer has not started sending `kind` yet; until it does, nothing changes.
 
+A fourth kind, *locate*, comes from the Atlas 세션판 desktop app rather than from Claude Code: when its 이동 button brings a session's terminal tab to the front, it drops a `kind: "locate"` signal so you can see where you landed. That window's border blinks **red** three times (about 2.5 seconds) and is then gone — no steady ring, no sound, no tray notice, and no re-notification. Only the window that is in front when the signal is read is marked, even if another window has a tab with the same session name; if you have already moved on, nothing blinks. Minimizing, moving or closing the window ends the blink early. Every other kind keeps the amber ring.
+
 **Always on top** is off by default: the border sits at the terminal's own level, so a window covering the terminal covers the border too. Turn it on to keep the border above other windows.
 
 Nothing appears unless the WSL-side producer (wsl-toast) is installed and signaling.

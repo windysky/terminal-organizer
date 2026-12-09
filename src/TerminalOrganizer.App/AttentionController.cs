@@ -86,7 +86,13 @@ namespace TerminalOrganizer.App
             FixedCount,
 
             /// <summary>The attentionInfoVisibleSeconds visible-seconds cap (kind "info" only — AM-3's kind-scoped new behavior).</summary>
-            InfoSeconds
+            InfoSeconds,
+
+            /// <summary>t28: kind "locate" — the fixed LocateBlinkTicks visible-tick count, then the
+            /// overlay is REMOVED (never the steady ring). The target is the window the sessionboard
+            /// just brought to the front, so the foreground stop does not apply; closed, minimized
+            /// and moved still end it early.</summary>
+            LocateCount
         }
 
         // SPEC-TRAY-016 (D-2/D-5): the closed kind token set. Anything else non-null degrades
@@ -95,6 +101,9 @@ namespace TerminalOrganizer.App
         private const string KindAsk = "ask";
         private const string KindInfo = "info";
         private const string KindStop = "stop";
+        // t28 (owner request 2026-12-08): the Atlas sessionboard's move action names the terminal
+        // it just brought to the front; a short red blink marks it (AttentionRingStyle).
+        private const string KindLocate = "locate";
 
         // SPEC-TRAY-014 D-7/D-9 and the D-6 extension: the loaded options.
         private string eventPolicy;
@@ -458,7 +467,8 @@ namespace TerminalOrganizer.App
                     CollectStop(ref stops, pair.Key, "closed");
                     continue;
                 }
-                if (getForegroundWindow() == handle)
+                // t28: a locate ring marks the window already in front, so focus never ends it.
+                if (pair.Value.StopCondition != StopCondition.LocateCount && getForegroundWindow() == handle)
                 {
                     CollectStop(ref stops, pair.Key, "foreground");
                     continue;
@@ -499,6 +509,11 @@ namespace TerminalOrganizer.App
                 else if (pair.Value.StopCondition == StopCondition.InfoSeconds)
                 {
                     CountVisibleTick(ref capped, pair.Key, pair.Value, InfoTickCap(infoVisibleSeconds), "infocap");
+                }
+                else if (pair.Value.StopCondition == StopCondition.LocateCount)
+                {
+                    // t28: past the count the locate ring is removed, not dimmed (stops, not capped).
+                    CountVisibleTick(ref stops, pair.Key, pair.Value, AttentionConstants.LocateBlinkTicks, "locatecap");
                 }
             }
             if (stops != null)
@@ -814,7 +829,12 @@ namespace TerminalOrganizer.App
             // this machine is not viewing — the remote-alerts level decides whether it surfaces here.
             string noticeFailure = null;
             string noticeOutcome;
-            if (signal.Remote && SuppressRemoteZeroMatchNotice(signal.Kind))
+            if (IsLocate(signal))
+            {
+                // t28: a locate signal follows the owner's own click; no window means nothing to mark.
+                noticeOutcome = "locate, no tray notice";
+            }
+            else if (signal.Remote && SuppressRemoteZeroMatchNotice(signal.Kind))
             {
                 noticeOutcome = "tray notice skipped, remote " + remoteAlerts;
             }
@@ -1171,6 +1191,10 @@ namespace TerminalOrganizer.App
             // the suite factories' no-op default ignores it).
             overlays.SetPanelMessage(signal == null ? null : signal.Message, signal == null ? null : signal.Kind);
             StopCondition stopCondition = ResolveStopCondition(signal);
+            if (stopCondition == StopCondition.LocateCount)
+            {
+                matches = ForegroundOnly(signal, matches);
+            }
             for (int i = 0; i < matches.Length; i++)
             {
                 long handle = matches[i];
@@ -1224,6 +1248,10 @@ namespace TerminalOrganizer.App
                 {
                     return StopCondition.FixedCount;
                 }
+                if (string.Equals(kind, KindLocate, StringComparison.Ordinal))
+                {
+                    return StopCondition.LocateCount;
+                }
             }
             if (IsBlinkLimited(signal))
             {
@@ -1259,7 +1287,38 @@ namespace TerminalOrganizer.App
             }
             return !string.Equals(kind, KindAsk, StringComparison.Ordinal)
                 && !string.Equals(kind, KindInfo, StringComparison.Ordinal)
-                && !string.Equals(kind, KindStop, StringComparison.Ordinal);
+                && !string.Equals(kind, KindStop, StringComparison.Ordinal)
+                && !string.Equals(kind, KindLocate, StringComparison.Ordinal);
+        }
+
+        /// <summary>t28: whether the signal carries kind "locate".</summary>
+        private static bool IsLocate(AttentionSignal signal)
+        {
+            return signal != null && string.Equals(signal.Kind, KindLocate, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// t28: a locate ring marks only the window that is in front right now — the one the
+        /// sessionboard just focused. The matcher may also match a twin window (the same tmux
+        /// name under the other machine's prefix), which must not turn red. When the matched
+        /// window is no longer in front (the owner moved on), nothing rings: one log line.
+        /// </summary>
+        private long[] ForegroundOnly(AttentionSignal signal, long[] matches)
+        {
+            if (matches.Length == 0)
+            {
+                return matches;
+            }
+            long front = getForegroundWindow().ToInt64();
+            for (int i = 0; i < matches.Length; i++)
+            {
+                if (matches[i] == front)
+                {
+                    return new long[] { front };
+                }
+            }
+            Log("attention: locate skipped (matched window not in front) needle=\"" + signal.Needle + "\"");
+            return new long[0];
         }
 
         /// <summary>

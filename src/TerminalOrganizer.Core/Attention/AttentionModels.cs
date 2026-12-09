@@ -103,6 +103,16 @@ namespace TerminalOrganizer.Core.Attention
         /// near-black card); info keeps the ring amber and every other kind the near-white
         /// default (AttentionMessageStyle).</summary>
         public const int MessageAskTextRgb = 0xE5484D;
+
+        /// <summary>t28 (owner request 2026-12-08): the locate ring color — the same red as
+        /// the ask text. Kind "locate" marks the terminal the Atlas sessionboard just brought
+        /// to the front; every other kind keeps the amber RingColorRgb (AttentionRingStyle).</summary>
+        public const int LocateRingColorRgb = 0xE5484D;
+
+        /// <summary>t28: a locate ring blinks this many visible ticks (about 2.5 s at the
+        /// 500 ms cadence, three red flashes) and is then removed — never the steady ring.
+        /// Odd on purpose: the ring starts lit, so the last counted tick leaves it dark.</summary>
+        public const int LocateBlinkTicks = 5;
     }
 
     /// <summary>
@@ -125,7 +135,8 @@ namespace TerminalOrganizer.Core.Attention
         public string Timestamp;
 
         /// <summary>The additive kind field (SPEC-TRAY-016 REQ-FLD-001): "ask" | "info" | "stop"
-        /// once the producer ships it, null when the key is absent, null, or non-string. Recorded
+        /// once the producer ships it, or "locate" (t28: written by the Atlas sessionboard after
+        /// it focused a terminal), null when the key is absent, null, or non-string. Recorded
         /// verbatim; the controller resolves the stop condition from it and degrades any
         /// unrecognized non-null value as absent with one log line (D-5) — never a rejection.</summary>
         public string Kind;
