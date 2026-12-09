@@ -243,3 +243,67 @@ Describe 't28 regression: ask and info stay amber and unchanged' {
         $controller.Dispose()
     }
 }
+
+Describe 't28 review F1: the live overlay paints the kind-scoped ring color' {
+    # The suite factories are fakes, so the red on screen is pinned by source text (the
+    # OverlayText.Tests.ps1 style): both live twins recolor the form from the published
+    # kind, and OnPaint uses that color unless the ring went steady.
+    $overlaySrc = [IO.File]::ReadAllText((Join-Path $repoRoot 'src\TerminalOrganizer.App\AttentionOverlay.cs'))
+
+    It 'the create and restart twins both recolor the form through the pure kind mapper (exactly twice)' {
+        $call = 'form.SetRingColor(AttentionRingStyle.RingColorRgbForKind(panelKind));'
+        ([regex]::Matches($overlaySrc, [regex]::Escape($call))).Count | Should Be 2
+    }
+
+    It 'the create twin recolors right after constructing the form' {
+        $overlaySrc | Should Match 'new AttentionOverlayForm\(target, rect, mode\(\)\);\s*(//[^\r\n]*\s*)*form\.SetRingColor\(AttentionRingStyle\.RingColorRgbForKind\(panelKind\)\);'
+    }
+
+    It 'OnPaint paints the bright ring color, or the dim color once steady' {
+        $overlaySrc.Contains('int rgb = dim ? AttentionConstants.RingDimColorRgb : ringRgb;') | Should Be $true
+        $overlaySrc.Contains('int rgb = dim ? AttentionConstants.RingDimColorRgb : AttentionConstants.RingColorRgb;') | Should Be $false
+    }
+}
+
+Describe 't28 review F5: a locate leaves asks alone' {
+    It 'an amber ask ring on another matching window is never restarted, stopped or recolored by a locate' {
+        $controller = New-LocController
+        $script:LocForegroundHandle = [IntPtr]9999
+        $script:LocNextPoll = New-LocPollResult @((New-LocSignal 'notification' 'JH_ProjectDashboard' 'ask'))
+        $controller.PollTick()
+        Get-LocCalls 'create' 4202 | Should Be 1
+        # the owner clicks move: 4101 comes to the front (its ask ring stops on focus), then the locate arrives
+        $script:LocForegroundHandle = [IntPtr]4101
+        $controller.BlinkTick()
+        $script:LocNextPoll = New-LocPollResult @((New-LocSignal 'notification' 'JH_ProjectDashboard' 'locate'))
+        $controller.PollTick()
+        $script:LocNextPoll = New-LocPollResult
+        $ticksBefore = Get-LocCalls 'tick' 4202
+        for ($i = 0; $i -lt 12; $i++) { $controller.BlinkTick() }
+        Get-LocCalls 'create' 4101 | Should Be 2
+        ($script:LocLog -contains 'attention: overlay stopped hwnd=4101 reason=locatecap') | Should Be $true
+        Get-LocCalls 'restart' 4202 | Should Be 0
+        Get-LocCalls 'stop' 4202 | Should Be 0
+        Get-LocCalls 'steady' 4202 | Should Be 0
+        (Get-LocCalls 'tick' 4202) - $ticksBefore | Should Be 12
+        $controller.Dispose()
+    }
+
+    It 'a pending zero-match ask on the same session survives a locate and is still re-announced' {
+        $controller = New-LocController
+        $script:LocNextPoll = New-LocPollResult @((New-LocSignal 'notification' 'NoSuchSession' 'ask'))
+        $controller.PollTick()
+        $script:LocNotices.Count | Should Be 1
+        $script:LocNextPoll = New-LocPollResult @((New-LocSignal 'notification' 'NoSuchSession' 'locate'))
+        $controller.PollTick()
+        $script:LocNotices.Count | Should Be 1
+        $script:LocNextPoll = New-LocPollResult
+        $script:LocNow += 300000
+        $controller.PollTick()
+        $renotify = @($script:LocLog | Where-Object { $_ -like 'attention: ask re-notify*' })
+        $renotify.Count | Should Be 1
+        $renotify[0] | Should BeExactly 'attention: ask re-notify needle="NoSuchSession" waited=5m'
+        $script:LocNotices.Count | Should Be 2
+        $controller.Dispose()
+    }
+}

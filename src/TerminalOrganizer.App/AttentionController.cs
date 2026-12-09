@@ -91,7 +91,9 @@ namespace TerminalOrganizer.App
             /// <summary>t28: kind "locate" — the fixed LocateBlinkTicks visible-tick count, then the
             /// overlay is REMOVED (never the steady ring). The target is the window the sessionboard
             /// just brought to the front, so the foreground stop does not apply; closed, minimized
-            /// and moved still end it early.</summary>
+            /// and moved still end it early. Known and accepted (t28 review F3/F4): the ring also
+            /// finishes after focus moves elsewhere, and off-desktop ticks pause its count like
+            /// every capped ring, so leftover flashes play on return to that desktop.</summary>
             LocateCount
         }
 
