@@ -211,6 +211,8 @@ namespace TerminalOrganizer.App
                 delegate(IntPtr target, int[] rect)
                 {
                     AttentionOverlayForm form = new AttentionOverlayForm(target, rect, mode());
+                    // t28: the published kind picks the bright ring color (locate red, else amber).
+                    form.SetRingColor(AttentionRingStyle.RingColorRgbForKind(panelKind));
                     forms[target.ToInt64()] = form;
                     if (TargetOnCurrentDesktop(desktops, target))
                     {
@@ -229,6 +231,8 @@ namespace TerminalOrganizer.App
                     AttentionOverlayForm form;
                     if (forms.TryGetValue(target.ToInt64(), out form) && form != null)
                     {
+                        // t28: a restart adopts the new signal's ring color too.
+                        form.SetRingColor(AttentionRingStyle.RingColorRgbForKind(panelKind));
                         if (TargetOnCurrentDesktop(desktops, target))
                         {
                             form.Restart(rect);
@@ -419,6 +423,10 @@ namespace TerminalOrganizer.App
         /// toggles); a Restart / RestartHidden (a new signal) returns it to the bright blink.</summary>
         private bool dim;
 
+        /// <summary>t28: the bright ring color (AttentionRingStyle): amber by default, red for
+        /// a locate signal. The steady dim ring keeps RingDimColorRgb.</summary>
+        private int ringRgb = AttentionConstants.RingColorRgb;
+
         internal AttentionOverlayForm(IntPtr targetHandle, int[] initialRect, bool topmostMode)
         {
             this.target = targetHandle;
@@ -497,6 +505,16 @@ namespace TerminalOrganizer.App
             Place(rect, SwpShowwindow);
         }
 
+        /// <summary>t28: sets the bright ring color; repaints only when it changed.</summary>
+        internal void SetRingColor(int rgb)
+        {
+            if (ringRgb != rgb)
+            {
+                ringRgb = rgb;
+                Invalidate();
+            }
+        }
+
         private void ClearDim()
         {
             if (dim)
@@ -542,12 +560,13 @@ namespace TerminalOrganizer.App
             Place(rect, SwpHideWindow);
         }
 
-        /// <summary>The amber ring: four thickness-wide bars along the form edges (t18: the
-        /// half-brightness RingDimColorRgb once the ring went steady).</summary>
+        /// <summary>The ring: four thickness-wide bars along the form edges in the bright ring
+        /// color (amber, or t28's locate red), and (t18) the half-brightness RingDimColorRgb
+        /// once the ring went steady.</summary>
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            int rgb = dim ? AttentionConstants.RingDimColorRgb : AttentionConstants.RingColorRgb;
+            int rgb = dim ? AttentionConstants.RingDimColorRgb : ringRgb;
             int width = ClientSize.Width;
             int height = ClientSize.Height;
             using (SolidBrush brush = new SolidBrush(Color.FromArgb(
