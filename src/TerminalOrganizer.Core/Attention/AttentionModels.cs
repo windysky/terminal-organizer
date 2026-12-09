@@ -109,10 +109,11 @@ namespace TerminalOrganizer.Core.Attention
         /// to the front; every other kind keeps the amber RingColorRgb (AttentionRingStyle).</summary>
         public const int LocateRingColorRgb = 0xE5484D;
 
-        /// <summary>t28: a locate ring blinks this many visible ticks (about 2.5 s at the
-        /// 500 ms cadence, three red flashes) and is then removed — never the steady ring.
-        /// Odd on purpose: the ring starts lit, so the last counted tick leaves it dark.</summary>
-        public const int LocateBlinkTicks = 5;
+        /// <summary>t28: a locate ring blinks this many visible ticks (about 3 to 3.5 s at the
+        /// 500 ms cadence, four red flashes; owner choice 2026-12-08) and is then removed —
+        /// never the steady ring. The shared blink timer is not reset, so the first flash lasts
+        /// 0 to 0.5 s. Odd on purpose: the ring starts lit, so the last counted tick leaves it dark.</summary>
+        public const int LocateBlinkTicks = 7;
     }
 
     /// <summary>

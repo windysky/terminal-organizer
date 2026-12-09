@@ -116,7 +116,7 @@ Describe 't28 locate ring color: red, while every other kind stays amber' {
 
 Describe 't28 locate is a short, timed blink on the focused window' {
     It 'pins the locate blink count: an odd number of visible ticks, so the last tick leaves the ring dark' {
-        $constants::LocateBlinkTicks | Should Be 5
+        $constants::LocateBlinkTicks | Should Be 7
         ($constants::LocateBlinkTicks % 2) | Should Be 1
     }
 
@@ -126,16 +126,16 @@ Describe 't28 locate is a short, timed blink on the focused window' {
         $controller.PollTick()
         Get-LocCalls 'create' | Should Be 1
         $script:LocPanelKinds[-1] | Should BeExactly 'locate'
-        for ($i = 0; $i -lt 4; $i++) { $controller.BlinkTick() }
-        Get-LocCalls 'tick' | Should Be 4
+        for ($i = 0; $i -lt 6; $i++) { $controller.BlinkTick() }
+        Get-LocCalls 'tick' | Should Be 6
         Get-LocCalls 'stop' | Should Be 0
         $controller.BlinkTick()
-        Get-LocCalls 'tick' | Should Be 5
+        Get-LocCalls 'tick' | Should Be 7
         Get-LocCalls 'stop' | Should Be 1
         Get-LocCalls 'steady' | Should Be 0
         $script:LocLog[-1] | Should BeExactly 'attention: overlay stopped hwnd=4101 reason=locatecap'
         for ($i = 0; $i -lt 5; $i++) { $controller.BlinkTick() }
-        Get-LocCalls 'tick' | Should Be 5
+        Get-LocCalls 'tick' | Should Be 7
         $controller.Dispose()
     }
 
